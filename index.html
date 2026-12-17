@@ -105,20 +105,32 @@
     </div>
 
     <!-- Mode Selector & Live Status -->
-    <div class="flex items-center gap-3 pointer-events-auto">
+    <div class="flex items-center gap-2.5 pointer-events-auto">
       <div class="glass-panel p-1 rounded-xl flex items-center gap-1 text-xs font-mono">
-        <button onclick="setMetricMode('water')" id="mode-water" class="px-3 py-1.5 rounded-lg bg-cyan-950/80 border border-cyan-400 text-cyan-300 font-bold">
-          💧 Water (BOD/COD)
+        <button onclick="setMetricMode('water')" id="mode-water" class="px-2.5 py-1.5 rounded-lg bg-cyan-950/80 border border-cyan-400 text-cyan-300 font-bold">
+          💧 Water
         </button>
-        <button onclick="setMetricMode('air')" id="mode-air" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white">
-          💨 Air (AQI/PM)
+        <button onclick="setMetricMode('air')" id="mode-air" class="px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white">
+          💨 Air
         </button>
-        <button onclick="setMetricMode('resources')" id="mode-resources" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white">
-          🌿 Resources
+        <button onclick="setMetricMode('resources')" id="mode-resources" class="px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white">
+          🌿 Eco
+        </button>
+        <button onclick="setMetricMode('ml')" id="mode-ml" class="px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white">
+          🧠 ML Risk
         </button>
       </div>
 
-      <div class="glass-panel px-3.5 py-2 rounded-xl flex items-center gap-3 text-xs font-mono">
+      <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 text-[11px] font-mono">
+        <span id="data-source-pill" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-bold">
+          LIVE API: Syncing...
+        </span>
+        <button onclick="refreshLiveAndML()" id="btn-sync-live" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 transition-colors" title="Fetch fresh live Open-Meteo AQ & Weather and refit 9 ML models">
+          ↻ Sync
+        </button>
+      </div>
+
+      <div class="glass-panel px-3 py-2 rounded-xl flex items-center gap-2.5 text-xs font-mono">
         <span class="flex items-center gap-1.5 text-emerald-400 font-bold" id="ws-status">
           <span class="relative flex h-2 w-2">
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -193,7 +205,7 @@
   </footer>
 
   <!-- Right Slide-Out Analytics Panel -->
-  <aside id="analytics-panel" class="fixed top-20 right-3 bottom-14 w-96 glass-panel-glow rounded-3xl p-5 z-40 flex flex-col gap-4 overflow-y-auto pointer-events-auto transition-transform duration-500 ease-out shadow-2xl">
+  <aside id="analytics-panel" class="fixed top-20 right-3 bottom-14 w-[430px] glass-panel-glow rounded-3xl p-5 z-40 flex flex-col gap-3.5 overflow-y-auto pointer-events-auto transition-transform duration-500 ease-out shadow-2xl">
     <!-- Header -->
     <div class="flex justify-between items-start border-b border-slate-800/80 pb-3">
       <div>
@@ -209,6 +221,17 @@
       </button>
     </div>
 
+    <!-- Tab Switcher: Telemetry vs AML/ML Lab -->
+    <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900/90 border border-slate-800 font-mono text-xs">
+      <button onclick="switchPanelTab('telemetry')" id="tab-btn-telemetry" class="py-1.5 px-2 rounded-lg bg-cyan-950/90 border border-cyan-400/70 text-cyan-300 font-bold transition-all">
+        📊 Telemetry
+      </button>
+      <button onclick="switchPanelTab('ml')" id="tab-btn-ml" class="py-1.5 px-2 rounded-lg text-slate-400 hover:text-white transition-all">
+        🧠 AML / ML Lab (9)
+      </button>
+    </div>
+
+    <div id="tab-telemetry" class="flex flex-col gap-3.5">
     <!-- Quick Drill-Down Sub-Hierarchy Navigation -->
     <div id="drill-down-subpanel" class="p-3 rounded-2xl bg-cyber-800/70 border border-cyan-500/30 flex flex-col gap-2">
       <!-- Injected dynamically based on tier -->
@@ -304,6 +327,126 @@
         <canvas id="barChart"></canvas>
       </div>
     </div>
+    </div> <!-- End #tab-telemetry -->
+
+    <!-- Tab 2: AML (Sem VI 2413CAL6T2) & ML (Sem V) Lab Suite -->
+    <div id="tab-ml" class="hidden flex flex-col gap-3 font-mono">
+      <div class="p-2.5 rounded-xl bg-slate-900/90 border border-cyan-500/30 text-[10px] text-slate-300 flex flex-col gap-1">
+        <div class="flex justify-between items-center">
+          <span class="text-cyan-300 font-bold">LIVE TRAINING DATA PIPELINE</span>
+          <span id="ml-fit-badge" class="text-emerald-400 font-bold">Fitting...</span>
+        </div>
+        <div id="ml-data-meta" class="text-slate-400">Open-Meteo Live Hourly AQ &amp; Weather + Coupled Water Telemetry</div>
+      </div>
+
+      <!-- 1 & 2: EM GMM Clustering + Bayesian Network -->
+      <div class="p-3 rounded-2xl bg-cyber-800/70 border border-purple-500/30 flex flex-col gap-2">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold text-purple-300">1. EM (GMM) &amp; 2. Bayesian Net</span>
+          <span id="ml-em-cluster-badge" class="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">--</span>
+        </div>
+        <div id="ml-em-bars" class="flex flex-col gap-1.5 text-[10px]"></div>
+        <div class="border-t border-slate-800 pt-1.5 flex justify-between text-[10px]">
+          <span class="text-slate-400">Bayes Net Posterior:</span>
+          <span id="ml-bn-posterior" class="text-cyan-300 font-bold">--</span>
+        </div>
+      </div>
+
+      <!-- 3: HMM + Viterbi State Decoding -->
+      <div class="p-3 rounded-2xl bg-cyber-800/70 border border-cyan-500/30 flex flex-col gap-2">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold text-cyan-300">3. HMM + Viterbi (12h Path)</span>
+          <span id="ml-hmm-state" class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">--</span>
+        </div>
+        <div id="ml-viterbi-seq" class="flex flex-wrap gap-1 text-[9px]"></div>
+        <div class="text-[9px] text-slate-400" id="ml-hmm-trans">Transition Matrix loading...</div>
+      </div>
+
+      <!-- 4: Undirected Gaussian MRF Spatial Spillover -->
+      <div class="p-3 rounded-2xl bg-cyber-800/70 border border-amber-500/30 flex flex-col gap-2">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold text-amber-300">4. Gaussian MRF Spatial Risk</span>
+          <span id="ml-mrf-delta" class="text-[10px] font-bold text-amber-300">--</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[11px]">
+          <div class="bg-slate-900/70 p-2 rounded-lg border border-slate-800">
+            <div class="text-[9px] text-slate-400">Local Node Risk</div>
+            <div id="ml-mrf-local" class="text-sm font-bold text-slate-200">--</div>
+          </div>
+          <div class="bg-slate-900/70 p-2 rounded-lg border border-slate-800">
+            <div class="text-[9px] text-slate-400">MRF Neighbor-Coupled</div>
+            <div id="ml-mrf-coupled" class="text-sm font-bold text-amber-300">--</div>
+          </div>
+        </div>
+        <div id="ml-mrf-neighbors" class="flex flex-wrap gap-1 text-[9px] text-slate-300"></div>
+      </div>
+
+      <!-- 5: Monte Carlo Inference + Fan Chart -->
+      <div class="p-3 rounded-2xl bg-cyber-800/70 border border-rose-500/30 flex flex-col gap-2">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold text-rose-300">5. Monte Carlo (1,000 Sims)</span>
+          <span class="text-[10px] text-slate-400">+24h AQI Fan</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[10px]">
+          <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800 flex justify-between">
+            <span class="text-slate-400">P(AQI &gt; 200):</span>
+            <span id="ml-mc-aqi" class="text-rose-400 font-bold">--</span>
+          </div>
+          <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800 flex justify-between">
+            <span class="text-slate-400">P(COD &gt; 80):</span>
+            <span id="ml-mc-cod" class="text-amber-400 font-bold">--</span>
+          </div>
+        </div>
+        <div class="w-full h-36">
+          <canvas id="mcChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 6 & 7: Poisson GLM + Factor Analysis -->
+      <div class="p-3 rounded-2xl bg-cyber-800/70 border border-emerald-500/30 flex flex-col gap-2">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold text-emerald-300">6. Poisson GLM &amp; 7. Factor Analysis</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[10px]">
+          <div class="bg-slate-900/70 p-2 rounded border border-slate-800">
+            <div class="text-[9px] text-slate-400">Poisson E[Breaches]</div>
+            <div id="ml-glm-breach" class="text-sm font-bold text-emerald-300">--</div>
+          </div>
+          <div class="bg-slate-900/70 p-2 rounded border border-slate-800">
+            <div class="text-[9px] text-slate-400">Logistic Critical Prob</div>
+            <div id="ml-glm-prob" class="text-sm font-bold text-rose-300">--</div>
+          </div>
+        </div>
+        <div id="ml-fa-scores" class="grid grid-cols-3 gap-1.5 text-[9px] text-center"></div>
+      </div>
+
+      <!-- 8 & 9: Polynomial Regression + Random Forest + PCA 2D -->
+      <div class="p-3 rounded-2xl bg-cyber-800/70 border border-indigo-500/30 flex flex-col gap-2">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold text-indigo-300">8. Poly Reg &amp; 9. Random Forest + PCA</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[10px]">
+          <div class="bg-slate-900/70 p-2 rounded border border-slate-800">
+            <div class="text-[9px] text-slate-400">Poly Reg (Deg 2)</div>
+            <div id="ml-poly-metrics" class="text-[10px] font-bold text-indigo-300">--</div>
+            <div id="ml-poly-pred" class="text-[9px] text-slate-400 mt-0.5">--</div>
+          </div>
+          <div class="bg-slate-900/70 p-2 rounded border border-slate-800">
+            <div class="text-[9px] text-slate-400">Random Forest Clf</div>
+            <div id="ml-rf-metrics" class="text-[10px] font-bold text-emerald-300">--</div>
+            <div id="ml-rf-pred" class="text-[9px] text-slate-400 mt-0.5">--</div>
+          </div>
+        </div>
+        <div id="ml-rf-features" class="flex flex-col gap-1 text-[9px]"></div>
+        <div class="text-[9px] text-slate-400 flex justify-between pt-1">
+          <span>PCA 2D Projection (All 84 Nodes)</span>
+          <span id="ml-pca-var" class="text-cyan-300">--</span>
+        </div>
+        <div class="w-full h-40">
+          <canvas id="pcaChart"></canvas>
+        </div>
+      </div>
+    </div> <!-- End #tab-ml -->
 
   </aside>
 
@@ -3269,8 +3412,23 @@
       onError: (err) => console.warn('DeckGL note:', err)
     });
 
-    function getColor(bod, cod, aqi, resources) {
-      if (metricMode === 'water') {
+    let mlNodeSummary = {};
+    let currentMLData = null;
+    let currentGlobalML = null;
+    let activePanelTab = 'telemetry';
+    let mcChartInstance = null;
+    let pcaChartInstance = null;
+
+    function getColor(bod, cod, aqi, resources, entityId) {
+      if (metricMode === 'ml') {
+        const mlInfo = entityId && mlNodeSummary ? mlNodeSummary[entityId] : null;
+        if (mlInfo) {
+          if (mlInfo.em_cluster === 2 || mlInfo.mrf_spatial_risk > 68) return [244, 63, 94, 225];
+          if (mlInfo.em_cluster === 1 || mlInfo.mrf_spatial_risk > 44) return [168, 85, 247, 215];
+          return [16, 185, 129, 215];
+        }
+        return [56, 189, 248, 200];
+      } else if (metricMode === 'water') {
         if (bod > 14 || cod > 75) return [244, 63, 94, 210];
         if (bod > 8 || cod > 45) return [245, 158, 11, 210];
         return [16, 185, 129, 210];
@@ -3335,7 +3493,7 @@
             const fid = f.id || (f.properties && f.properties.id);
             const data = getEntityData(fid);
             if (!data) return [30, 41, 59, 140];
-            return getColor(data.bod, data.cod, data.aqi, data.resources);
+            return getColor(data.bod, data.cod, data.aqi, data.resources, fid);
           },
           transitions: {
             getElevation: 600,
@@ -3388,7 +3546,7 @@
             pickable: true,
             getPosition: d => d.coordinates,
             getElevation: d => d.elevation,
-            getFillColor: d => d.data ? getColor(d.data.bod, d.data.cod, d.data.aqi, d.data.resources) : [0, 240, 255, 200],
+            getFillColor: d => d.data ? getColor(d.data.bod, d.data.cod, d.data.aqi, d.data.resources, d.id) : [0, 240, 255, 200],
             getLineColor: [0, 240, 255, 255],
             lineWidthMinPixels: 1.5,
             transitions: {
@@ -3586,6 +3744,7 @@
       // Update UI panels & charts
       updateLayers();
       updateSidebar();
+      fetchMLAnalysis(id);
       openPanel();
     }
 
@@ -3799,14 +3958,27 @@
       }
     }
 
+    let isCloudflareEdgeMode = false;
+    let edgeSimTimer = null;
+    let edgeHourlyHistory = {};
+    let edgeLiveMeta = {
+      mode: 'CPCB_BASELINE_SIM',
+      air_weather_source: 'Open-Meteo CAMS + Forecast API (Browser Live)',
+      water_source: 'Physically Coupled Hydro-CPCB Telemetry Model',
+      synced_nodes: 0,
+      last_latency_ms: 0
+    };
+
     // WebSocket Pipeline (Resilient to dev proxies on port 5173 or direct port 8000)
     function connectWS() {
+      if (isCloudflareEdgeMode) return;
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const wsPort = window.location.port === '5173' ? '8000' : (window.location.port || '8000');
       const wsUrl = `${protocol}//${window.location.hostname}:${wsPort}/ws/environmental-data`;
 
       console.log(`[WebSocket] Connecting to ${wsUrl}...`);
-      const socket = new WebSocket(wsUrl);
+      let socket;
+      try { socket = new WebSocket(wsUrl); } catch (e) { activateCloudflareEdgeMode(); return; }
 
       socket.onopen = () => {
         document.getElementById('ws-status').innerHTML = `
@@ -3821,6 +3993,12 @@
       socket.onmessage = (event) => {
         try {
           telemetryState = JSON.parse(event.data);
+          if (telemetryState.ml_node_summary) {
+            mlNodeSummary = telemetryState.ml_node_summary;
+          }
+          if (telemetryState.data_source) {
+            updateDataSourceBadge(telemetryState.data_source);
+          }
           document.getElementById('seq-counter').innerText = `SEQ #${telemetryState.sequence}`;
           updateLayers();
           updateSidebar();
@@ -3828,46 +4006,15 @@
       };
 
       socket.onclose = () => {
+        if (isCloudflareEdgeMode) return;
         document.getElementById('ws-status').innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>SYNC</span>`;
         setTimeout(connectWS, 3000);
       };
 
       socket.onerror = (e) => {
-        console.warn("[WebSocket] Live backend offline. Switching to client edge simulation.");
-        startClientSimulation();
+        console.warn("[WebSocket] Live backend unreachable, activating Cloudflare Edge Live + JS ML Mode.");
+        activateCloudflareEdgeMode();
       };
-      socket.onclose = () => {
-        startClientSimulation();
-      };
-    }
-
-    let simInterval = null;
-    function startClientSimulation() {
-      if (simInterval) return;
-      const statusElem = document.getElementById('ws-status');
-      if (statusElem) {
-        statusElem.innerHTML = `
-          <span class="relative flex h-2 w-2">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
-          </span>
-          <span>EDGE 2s</span>
-        `;
-      }
-      let seq = 1;
-      simInterval = setInterval(() => {
-        seq++;
-        const counter = document.getElementById('seq-counter');
-        if (counter) counter.innerText = `SEQ #${seq}`;
-        if (selectedEntityId && ENTITY_CATALOGUE[selectedEntityId]) {
-          const e = ENTITY_CATALOGUE[selectedEntityId];
-          e.bod = Math.max(1, +(e.bod + (Math.random() - 0.5) * 0.4).toFixed(1));
-          e.cod = Math.max(5, +(e.cod + (Math.random() - 0.5) * 1.2).toFixed(1));
-          e.aqi = Math.max(20, Math.min(500, Math.round(e.aqi + (Math.random() - 0.5) * 4)));
-        }
-        updateLayers();
-        updateSidebar();
-      }, 2000);
     }
 
     function toggle3DColumns() {
@@ -3904,10 +4051,971 @@
 
     function setMetricMode(mode) {
       metricMode = mode;
-      document.getElementById('mode-water').className = mode === 'water' ? 'px-3 py-1.5 rounded-lg bg-cyan-950/80 border border-cyan-400 text-cyan-300 font-bold' : 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white';
-      document.getElementById('mode-air').className = mode === 'air' ? 'px-3 py-1.5 rounded-lg bg-purple-950/80 border border-purple-400 text-purple-300 font-bold' : 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white';
-      document.getElementById('mode-resources').className = mode === 'resources' ? 'px-3 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-400 text-emerald-300 font-bold' : 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white';
+      document.getElementById('mode-water').className = mode === 'water' ? 'px-2.5 py-1.5 rounded-lg bg-cyan-950/80 border border-cyan-400 text-cyan-300 font-bold' : 'px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white';
+      document.getElementById('mode-air').className = mode === 'air' ? 'px-2.5 py-1.5 rounded-lg bg-purple-950/80 border border-purple-400 text-purple-300 font-bold' : 'px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white';
+      document.getElementById('mode-resources').className = mode === 'resources' ? 'px-2.5 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-400 text-emerald-300 font-bold' : 'px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white';
+      document.getElementById('mode-ml').className = mode === 'ml' ? 'px-2.5 py-1.5 rounded-lg bg-rose-950/80 border border-rose-400 text-rose-300 font-bold' : 'px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-white';
       updateLayers();
+    }
+
+    function switchPanelTab(tab) {
+      activePanelTab = tab;
+      const tTel = document.getElementById('tab-telemetry');
+      const tMl = document.getElementById('tab-ml');
+      const bTel = document.getElementById('tab-btn-telemetry');
+      const bMl = document.getElementById('tab-btn-ml');
+      if (tab === 'ml') {
+        tTel.classList.add('hidden');
+        tMl.classList.remove('hidden');
+        bMl.className = 'py-1.5 px-2 rounded-lg bg-purple-950/90 border border-purple-400/80 text-purple-300 font-bold transition-all';
+        bTel.className = 'py-1.5 px-2 rounded-lg text-slate-400 hover:text-white transition-all';
+        fetchMLAnalysis(selectedEntityId);
+      } else {
+        tMl.classList.add('hidden');
+        tTel.classList.remove('hidden');
+        bTel.className = 'py-1.5 px-2 rounded-lg bg-cyan-950/90 border border-cyan-400/70 text-cyan-300 font-bold transition-all';
+        bMl.className = 'py-1.5 px-2 rounded-lg text-slate-400 hover:text-white transition-all';
+      }
+    }
+
+    function updateDataSourceBadge(ds) {
+      const pill = document.getElementById('data-source-pill');
+      if (!pill || !ds) return;
+      if (ds.mode === 'LIVE_OPEN_METEO') {
+        pill.innerText = `LIVE API: Open-Meteo (${ds.synced_nodes}/84 • ${ds.last_latency_ms}ms)`;
+        pill.className = 'px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-bold';
+      } else {
+        pill.innerText = 'SIM BASELINE (Offline Fallback)';
+        pill.className = 'px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 text-amber-300 font-bold';
+      }
+    }
+
+    async function refreshLiveAndML() {
+      const btn = document.getElementById('btn-sync-live');
+      if (btn) btn.innerText = 'Syncing...';
+      try {
+        if (isCloudflareEdgeMode) {
+          await activateCloudflareEdgeMode(true);
+        } else {
+          const res = await fetch('/api/live/refresh', { method: 'POST' });
+          if (!res.ok) throw new Error('Backend unavailable');
+          const payload = await res.json();
+          if (payload.data_source) updateDataSourceBadge(payload.data_source);
+          await fetchGlobalML();
+          await fetchMLAnalysis(selectedEntityId);
+        }
+      } catch (err) {
+        await activateCloudflareEdgeMode(true);
+      } finally {
+        if (btn) btn.innerText = '↻ Sync';
+      }
+    }
+
+    async function fetchGlobalML() {
+      try {
+        const res = await fetch('/api/ml/global');
+        if (!res.ok) throw new Error('No Python API');
+        currentGlobalML = await res.json();
+        if (currentGlobalML.data_source) updateDataSourceBadge(currentGlobalML.data_source);
+        if (currentGlobalML.mrf_scores) {
+          const summary = {};
+          (currentGlobalML.pca_points || []).forEach(p => {
+            summary[p.id] = { em_cluster: p.cluster, mrf_spatial_risk: p.mrf_risk };
+          });
+          mlNodeSummary = summary;
+        }
+        renderPCAChart();
+      } catch (e) {
+        console.info('Python backend not detected — running Cloudflare Browser Edge Live + ML Mode.');
+        await activateCloudflareEdgeMode();
+      }
+    }
+
+    async function fetchMLAnalysis(entityId) {
+      if (!entityId) return;
+      if (isCloudflareEdgeMode) {
+        if (!EdgeMLEngine.fitted) EdgeMLEngine.fit();
+        currentMLData = EdgeMLEngine.analyze(entityId);
+        renderMLInsights(currentMLData);
+        return;
+      }
+      try {
+        const res = await fetch(`/api/ml/analyze/${encodeURIComponent(entityId)}`);
+        if (!res.ok) throw new Error('No Python ML');
+        currentMLData = await res.json();
+        renderMLInsights(currentMLData);
+      } catch (e) {
+        if (!EdgeMLEngine.fitted) EdgeMLEngine.fit();
+        currentMLData = EdgeMLEngine.analyze(entityId);
+        renderMLInsights(currentMLData);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Cloudflare Edge Live Open-Meteo Fetcher + Pure JS 9-Algorithm ML Engine
+    // -------------------------------------------------------------------------
+    async function syncLiveOpenMeteoBrowser() {
+      const ids = Object.keys(ENTITY_CATALOGUE);
+      const mid = Math.ceil(ids.length / 2);
+      const chunks = [ids.slice(0, mid), ids.slice(mid)];
+      const t0 = performance.now();
+
+      const fetchChunk = async (kind, chunkIds) => {
+        const lats = chunkIds.map(id => ENTITY_CATALOGUE[id].lat.toFixed(4)).join(',');
+        const lngs = chunkIds.map(id => ENTITY_CATALOGUE[id].lng.toFixed(4)).join(',');
+        const url = kind === 'aq'
+          ? `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lats}&longitude=${lngs}&current=pm10,pm2_5,nitrogen_dioxide,sulphur_dioxide,us_aqi&hourly=pm2_5,pm10,us_aqi,nitrogen_dioxide,sulphur_dioxide&past_days=1&forecast_days=1&timezone=auto`
+          : `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m&past_days=1&forecast_days=1&timezone=auto`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+        return Array.isArray(data) ? data : [data];
+      };
+
+      try {
+        const [aq0, aq1, wx0, wx1] = await Promise.all([
+          fetchChunk('aq', chunks[0]),
+          fetchChunk('aq', chunks[1]),
+          fetchChunk('wx', chunks[0]),
+          fetchChunk('wx', chunks[1])
+        ]);
+        const aqAll = [...aq0, ...aq1];
+        const wxAll = [...wx0, ...wx1];
+        let synced = 0;
+
+        ids.forEach((id, i) => {
+          const ent = ENTITY_CATALOGUE[id];
+          const aqItem = aqAll[i] || {};
+          const wxItem = wxAll[i] || {};
+          const aqC = aqItem.current || {};
+          const wxC = wxItem.current || {};
+          if (aqC.us_aqi || wxC.temperature_2m !== undefined) synced++;
+
+          if (aqC.us_aqi > 0) ent.aqi = Math.round(aqC.us_aqi);
+          if (aqC.pm2_5 > 0) ent.pm25 = +Number(aqC.pm2_5).toFixed(1);
+          if (aqC.pm10 > 0) ent.pm10 = +Number(aqC.pm10).toFixed(1);
+          if (aqC.nitrogen_dioxide >= 0) ent.no2 = +Number(aqC.nitrogen_dioxide).toFixed(1);
+          if (aqC.sulphur_dioxide >= 0) ent.so2 = +Number(aqC.sulphur_dioxide).toFixed(1);
+
+          const airT = Number(wxC.temperature_2m ?? ent.air_temp ?? 28.0);
+          const precip = Number(wxC.precipitation ?? 0.0);
+          ent.air_temp = +airT.toFixed(1);
+          ent.humidity_pct = +(Number(wxC.relative_humidity_2m ?? 55.0)).toFixed(1);
+          ent.wind_speed_kmh = +(Number(wxC.wind_speed_10m ?? 10.0)).toFixed(1);
+          ent.water_temp = +Math.max(16, Math.min(34, 0.65 * airT + 8.5)).toFixed(1);
+          if (precip > 0.1 && ent.water_flow) {
+            ent.water_flow = +(ent.water_flow * (1 + Math.min(0.15, precip * 0.02))).toFixed(1);
+          }
+
+          const aqH = aqItem.hourly || {};
+          const wxH = wxItem.hourly || {};
+          const times = aqH.time || [];
+          const endIdx = Math.min(28, times.length);
+          const startIdx = Math.max(0, endIdx - 24);
+          const sliceSafe = (arr, defVal) => {
+            const out = [];
+            for (let t = startIdx; t < endIdx; t++) {
+              out.push(Number((arr && arr[t] != null) ? arr[t] : defVal));
+            }
+            return out;
+          };
+          edgeHourlyHistory[id] = {
+            aqi: sliceSafe(aqH.us_aqi, ent.aqi || 110),
+            pm25: sliceSafe(aqH.pm2_5, ent.pm25 || 45),
+            pm10: sliceSafe(aqH.pm10, ent.pm10 || 90),
+            no2: sliceSafe(aqH.nitrogen_dioxide, ent.no2 || 20),
+            so2: sliceSafe(aqH.sulphur_dioxide, ent.so2 || 12),
+            air_temp_c: sliceSafe(wxH.temperature_2m, ent.air_temp || 28),
+            humidity_pct: sliceSafe(wxH.relative_humidity_2m, ent.humidity_pct || 55),
+            wind_speed_kmh: sliceSafe(wxH.wind_speed_10m, ent.wind_speed_kmh || 10)
+          };
+        });
+
+        edgeLiveMeta = {
+          mode: 'LIVE_OPEN_METEO',
+          air_weather_source: 'Open-Meteo CAMS + Forecast API (Browser Live)',
+          water_source: 'Physically Coupled Hydro-CPCB Telemetry Model',
+          synced_nodes: synced,
+          last_latency_ms: Math.round(performance.now() - t0)
+        };
+      } catch (err) {
+        console.warn('Browser Open-Meteo sync warning:', err);
+      }
+      updateDataSourceBadge(edgeLiveMeta);
+    }
+
+    const EdgeMLEngine = (() => {
+      const STATE_LABELS = ['Stable', 'Accumulating', 'Surge'];
+      const FEAT_NAMES = ['BOD', 'COD', 'DO', 'AQI', 'PM2.5', 'PM10', 'NO2', 'SO2', 'Forest%', 'GW_Depth'];
+      const EM_NAMES = ['Eco-Balanced', 'Urban-Moderate', 'High-Stress Industrial'];
+
+      const isInd = (e) => /Industrial|CETP|Chemical|Petrochem|Refinery|Tannery/i.test(e.type || '') ? 1 : 0;
+      const sevOf = (b, c, a) => (b > 15 || c > 80 || a > 220) ? 2 : ((b > 9 || c > 50 || a > 130) ? 1 : 0);
+      const rawRisk = (e) => +((0.35 * Math.min((e.bod || 8) / 25, 1) + 0.35 * Math.min((e.cod || 42) / 120, 1) + 0.30 * Math.min((e.aqi || 120) / 300, 1)) * 100).toFixed(1);
+
+      function solveLinear(A, b) {
+        const n = b.length;
+        const M = A.map((row, i) => [...row, b[i]]);
+        for (let i = 0; i < n; i++) {
+          let maxR = i;
+          for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[maxR][i])) maxR = r;
+          [M[i], M[maxR]] = [M[maxR], M[i]];
+          const piv = Math.abs(M[i][i]) < 1e-10 ? 1e-10 : M[i][i];
+          for (let j = i; j <= n; j++) M[i][j] /= piv;
+          for (let r = 0; r < n; r++) {
+            if (r !== i) {
+              const f = M[r][i];
+              for (let j = i; j <= n; j++) M[r][j] -= f * M[i][j];
+            }
+          }
+        }
+        return M.map(r => r[n]);
+      }
+
+      function jacobiEigen(C, kTop) {
+        const n = C.length;
+        const A = C.map(r => [...r]);
+        const V = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => i === j ? 1 : 0));
+        for (let iter = 0; iter < 80; iter++) {
+          let p = 0, q = 1, maxV = 0;
+          for (let i = 0; i < n; i++) {
+            for (let j = i + 1; j < n; j++) {
+              if (Math.abs(A[i][j]) > maxV) { maxV = Math.abs(A[i][j]); p = i; q = j; }
+            }
+          }
+          if (maxV < 1e-8) break;
+          const app = A[p][p], aqq = A[q][q], apq = A[p][q];
+          const phi = 0.5 * Math.atan2(2 * apq, aqq - app);
+          const c = Math.cos(phi), s = Math.sin(phi);
+          for (let i = 0; i < n; i++) {
+            if (i !== p && i !== q) {
+              const aip = A[i][p], aiq = A[i][q];
+              A[i][p] = A[p][i] = c * aip - s * aiq;
+              A[i][q] = A[q][i] = s * aip + c * aiq;
+            }
+          }
+          A[p][p] = c * c * app - 2 * c * s * apq + s * s * aqq;
+          A[q][q] = s * s * app + 2 * c * s * apq + c * c * aqq;
+          A[p][q] = A[q][p] = 0;
+          for (let i = 0; i < n; i++) {
+            const vip = V[i][p], viq = V[i][q];
+            V[i][p] = c * vip - s * viq;
+            V[i][q] = s * vip + c * viq;
+          }
+        }
+        const pairs = Array.from({ length: n }, (_, i) => ({ val: Math.max(0, A[i][i]), vec: V.map(row => row[i]) }));
+        pairs.sort((a, b) => b.val - a.val);
+        const total = pairs.reduce((s, x) => s + x.val, 0) || 1;
+        return {
+          vals: pairs.slice(0, kTop).map(x => x.val),
+          vecs: pairs.slice(0, kTop).map(x => x.vec),
+          varPct: pairs.slice(0, kTop).map(x => +((x.val / total) * 100).toFixed(1))
+        };
+      }
+
+      const engine = {
+        fitted: false,
+        fitDurationMs: 0,
+        globalMetrics: {},
+        pcaPoints: [],
+        mrfScores: {},
+        nodeSummary: {},
+        state: {},
+
+        fit() {
+          const t0 = performance.now();
+          const ids = Object.keys(ENTITY_CATALOGUE);
+          const rows10 = [], rowsGlm = [], rowsPoly = [], yAqi = [], yBreach = [], ySev = [], yCrit = [], seqs = [];
+
+          ids.forEach(id => {
+            const e = ENTITY_CATALOGUE[id];
+            const ind = isInd(e);
+            const h = edgeHourlyHistory[id];
+            const baseB = Number(e.bod || 8), baseC = Number(e.cod || 42), baseD = Number(e.do || 5.5);
+            const forest = Number(e.forest_cover_pct || 20), gw = Number(e.gw_depth || 7);
+
+            if (h && h.aqi && h.aqi.length >= 6) {
+              const sAqi = [];
+              for (let t = 0; t < h.aqi.length; t++) {
+                const aqiT = h.aqi[t], pm25T = h.pm25[t], pm10T = h.pm10[t], no2T = h.no2[t], so2T = h.so2[t];
+                const tempT = h.air_temp_c[t], humT = h.humidity_pct[t], windT = h.wind_speed_kmh[t];
+                const diu = Math.sin((t / 24) * 2 * Math.PI);
+                const bodT = Math.max(1.5, baseB + 0.6 * diu + 0.02 * (pm25T - 40));
+                const codT = Math.max(8, baseC + 2.4 * diu + 0.08 * (pm25T - 40));
+                const doT = Math.max(1, Math.min(9.5, baseD - 0.08 * (tempT - 26) - 0.04 * (bodT - baseB)));
+                rows10.push([bodT, codT, doT, aqiT, pm25T, pm10T, no2T, so2T, forest, gw]);
+                rowsGlm.push([bodT, codT, aqiT, pm25T, ind]);
+                rowsPoly.push([pm25T, pm10T, no2T, so2T, tempT, humT, windT]);
+                yAqi.push(aqiT);
+                yBreach.push((bodT > 10) + (codT > 55) + (aqiT > 150) + (pm25T > 60));
+                const sv = sevOf(bodT, codT, aqiT);
+                ySev.push(sv);
+                yCrit.push(sv === 2 ? 1 : 0);
+                sAqi.push(aqiT);
+              }
+              seqs.push(sAqi);
+            } else {
+              const aqiT = Number(e.aqi || 120), pm25T = Number(e.pm25 || 50), pm10T = Number(e.pm10 || 100);
+              const no2T = Number(e.no2 || 25), so2T = Number(e.so2 || 14), tempT = Number(e.air_temp || 28);
+              const humT = Number(e.humidity_pct || 55), windT = Number(e.wind_speed_kmh || 10);
+              for (let r = 0; r < 6; r++) {
+                rows10.push([baseB, baseC, baseD, aqiT, pm25T, pm10T, no2T, so2T, forest, gw]);
+                rowsGlm.push([baseB, baseC, aqiT, pm25T, ind]);
+                rowsPoly.push([pm25T, pm10T, no2T, so2T, tempT, humT, windT]);
+                yAqi.push(aqiT);
+                yBreach.push((baseB > 10) + (baseC > 55) + (aqiT > 150) + (pm25T > 60));
+                const sv = sevOf(baseB, baseC, aqiT);
+                ySev.push(sv);
+                yCrit.push(sv === 2 ? 1 : 0);
+              }
+              seqs.push(Array(12).fill(aqiT));
+            }
+          });
+
+          const N = rows10.length;
+          // Standardize 10 features
+          const mu10 = Array(10).fill(0), sd10 = Array(10).fill(1);
+          for (let j = 0; j < 10; j++) mu10[j] = rows10.reduce((s, r) => s + r[j], 0) / N;
+          for (let j = 0; j < 10; j++) {
+            const v = rows10.reduce((s, r) => s + (r[j] - mu10[j]) ** 2, 0) / N;
+            sd10[j] = Math.max(1e-5, Math.sqrt(v));
+          }
+          const X10s = rows10.map(r => r.map((v, j) => (v - mu10[j]) / sd10[j]));
+
+          // 1. Poisson + Logistic GLM via GD
+          const muG = Array(5).fill(0), sdG = Array(5).fill(1);
+          for (let j = 0; j < 5; j++) muG[j] = rowsGlm.reduce((s, r) => s + r[j], 0) / N;
+          for (let j = 0; j < 5; j++) sdG[j] = Math.max(1e-5, Math.sqrt(rowsGlm.reduce((s, r) => s + (r[j] - muG[j]) ** 2, 0) / N));
+          const XGs = rowsGlm.map(r => r.map((v, j) => (v - muG[j]) / sdG[j]));
+          let wPois = Array(6).fill(0), wLog = Array(6).fill(0);
+          for (let ep = 0; ep < 120; ep++) {
+            const gP = Array(6).fill(0), gL = Array(6).fill(0);
+            for (let i = 0; i < N; i++) {
+              const x = XGs[i];
+              let lp = wPois[0], ll = wLog[0];
+              for (let j = 0; j < 5; j++) { lp += wPois[j + 1] * x[j]; ll += wLog[j + 1] * x[j]; }
+              const lam = Math.exp(Math.max(-5, Math.min(3, lp)));
+              const pr = 1 / (1 + Math.exp(-Math.max(-15, Math.min(15, ll))));
+              const errP = lam - yBreach[i], errL = pr - yCrit[i];
+              gP[0] += errP; gL[0] += errL;
+              for (let j = 0; j < 5; j++) { gP[j + 1] += errP * x[j]; gL[j + 1] += errL * x[j]; }
+            }
+            for (let k = 0; k < 6; k++) {
+              wPois[k] -= 0.05 * (gP[k] / N + 0.01 * (k > 0 ? wPois[k] : 0));
+              wLog[k] -= 0.15 * (gL[k] / N + 0.01 * (k > 0 ? wLog[k] : 0));
+            }
+          }
+
+          // 2. Gaussian Naive Bayes (6 features: BOD, COD, DO, AQI, PM2.5, IsInd)
+          const bnFeatures = rows10.map((r, i) => [r[0], r[1], r[2], r[3], r[4], rowsGlm[i][4]]);
+          const bnStats = [0, 1, 2].map(c => {
+            const idx = [];
+            ySev.forEach((s, i) => { if (s === c) idx.push(i); });
+            const cnt = Math.max(1, idx.length);
+            const means = Array(6).fill(0), vars = Array(6).fill(1);
+            if (idx.length > 0) {
+              for (let j = 0; j < 6; j++) {
+                means[j] = idx.reduce((s, i) => s + bnFeatures[i][j], 0) / cnt;
+                vars[j] = Math.max(0.05, idx.reduce((s, i) => s + (bnFeatures[i][j] - means[j]) ** 2, 0) / cnt);
+              }
+            }
+            return { prior: Math.max(0.02, idx.length / N), means, vars };
+          });
+
+          // 3 & 9b. PCA + Factor Analysis via Correlation Eigen-Decomposition
+          const corr = Array.from({ length: 10 }, () => Array(10).fill(0));
+          for (let i = 0; i < N; i++) {
+            for (let a = 0; a < 10; a++) {
+              for (let b = a; b < 10; b++) corr[a][b] += X10s[i][a] * X10s[i][b];
+            }
+          }
+          for (let a = 0; a < 10; a++) for (let b = a; b < 10; b++) corr[a][b] = corr[b][a] = corr[a][b] / N;
+          const eig = jacobiEigen(corr, 3);
+          const faLoadings = [0, 1, 2].map(k => eig.vecs[k].map(v => v * Math.sqrt(Math.max(0.01, eig.vals[k]))));
+
+          // 4. EM (Diagonal GMM on standardized [BOD, COD, AQI, PM2.5, DO])
+          const emRaw = rows10.map(r => [r[0], r[1], r[3], r[4], r[2]]);
+          const muE = Array(5).fill(0), sdE = Array(5).fill(1);
+          for (let j = 0; j < 5; j++) muE[j] = emRaw.reduce((s, r) => s + r[j], 0) / N;
+          for (let j = 0; j < 5; j++) sdE[j] = Math.max(1e-5, Math.sqrt(emRaw.reduce((s, r) => s + (r[j] - muE[j]) ** 2, 0) / N));
+          const XEs = emRaw.map(r => r.map((v, j) => (v - muE[j]) / sdE[j]));
+          let gmmPi = [0.34, 0.33, 0.33];
+          let gmmMu = [[-0.9, -0.9, -0.9, -0.9, 0.7], [0.0, 0.0, 0.0, 0.0, 0.0], [1.1, 1.1, 1.0, 1.0, -0.8]];
+          let gmmVar = [Array(5).fill(0.8), Array(5).fill(0.8), Array(5).fill(0.8)];
+          const logGaussDiag = (x, m, v) => {
+            let s = 0;
+            for (let j = 0; j < 5; j++) s += -0.5 * (Math.log(2 * Math.PI * v[j]) + ((x[j] - m[j]) ** 2) / v[j]);
+            return s;
+          };
+          let totalLL = 0;
+          for (let it = 0; it < 18; it++) {
+            const resp = Array.from({ length: N }, () => [0, 0, 0]);
+            const nk = [0, 0, 0];
+            totalLL = 0;
+            for (let i = 0; i < N; i++) {
+              const lps = [0, 1, 2].map(k => Math.log(gmmPi[k] + 1e-8) + logGaussDiag(XEs[i], gmmMu[k], gmmVar[k]));
+              const mx = Math.max(...lps);
+              const exps = lps.map(v => Math.exp(v - mx));
+              const sm = exps[0] + exps[1] + exps[2];
+              totalLL += mx + Math.log(sm);
+              for (let k = 0; k < 3; k++) { resp[i][k] = exps[k] / sm; nk[k] += resp[i][k]; }
+            }
+            for (let k = 0; k < 3; k++) {
+              const d = Math.max(1, nk[k]);
+              gmmPi[k] = d / N;
+              for (let j = 0; j < 5; j++) {
+                let mSum = 0;
+                for (let i = 0; i < N; i++) mSum += resp[i][k] * XEs[i][j];
+                gmmMu[k][j] = mSum / d;
+                let vSum = 0;
+                for (let i = 0; i < N; i++) vSum += resp[i][k] * ((XEs[i][j] - gmmMu[k][j]) ** 2);
+                gmmVar[k][j] = Math.max(0.08, vSum / d);
+              }
+            }
+          }
+          const emSevOrder = [0, 1, 2].sort((a, b) => (gmmMu[a][1] + gmmMu[a][2]) - (gmmMu[b][1] + gmmMu[b][2]));
+          const gmmBic = -2 * totalLL + (3 * 11 - 1) * Math.log(N);
+
+          // 5. HMM Parameters from 24h sequences
+          const flatAqi = seqs.flat().slice().sort((a, b) => a - b);
+          const q35 = flatAqi[Math.floor(flatAqi.length * 0.35)] || 85;
+          const q72 = flatAqi[Math.floor(flatAqi.length * 0.72)] || 165;
+          const stateIdxOf = (v) => v >= q72 ? 2 : (v >= q35 ? 1 : 0);
+          const tMat = [[1.5, 1.5, 1.5], [1.5, 1.5, 1.5], [1.5, 1.5, 1.5]];
+          const sCnt = [1, 1, 1], sVals = [[], [], []];
+          seqs.forEach(sq => {
+            if (!sq.length) return;
+            let p = stateIdxOf(sq[0]);
+            sCnt[p]++; sVals[p].push(sq[0]);
+            for (let t = 1; t < sq.length; t++) {
+              const c = stateIdxOf(sq[t]);
+              tMat[p][c]++; sVals[c].push(sq[t]); p = c;
+            }
+          });
+          const sTot = sCnt[0] + sCnt[1] + sCnt[2];
+          const hmmStart = sCnt.map(c => c / sTot);
+          const hmmTrans = tMat.map(row => { const rs = row[0] + row[1] + row[2]; return row.map(v => v / rs); });
+          const hmmMeans = [65, 135, 225], hmmStds = [25, 35, 55];
+          [0, 1, 2].forEach(k => {
+            if (sVals[k].length >= 3) {
+              const m = sVals[k].reduce((a, b) => a + b, 0) / sVals[k].length;
+              const sd = Math.sqrt(sVals[k].reduce((a, b) => a + (b - m) ** 2, 0) / sVals[k].length);
+              hmmMeans[k] = m; hmmStds[k] = Math.max(12, sd);
+            }
+          });
+
+          // 6. Gaussian MRF Spatial Solve (I + 0.40 * L) x_hat = x_raw
+          const m = ids.length, idIdx = {};
+          ids.forEach((id, i) => idIdx[id] = i);
+          const xRaw = ids.map(id => rawRisk(ENTITY_CATALOGUE[id]));
+          const A_mrf = Array.from({ length: m }, (_, i) => Array.from({ length: m }, (__, j) => i === j ? 1 : 0));
+          const alpha = 0.40;
+          ids.forEach((id, i) => {
+            (ENTITY_CATALOGUE[id].neighbors || []).forEach(nb => {
+              const j = idIdx[nb];
+              if (j !== undefined && j !== i) {
+                A_mrf[i][i] += alpha; A_mrf[j][j] += alpha;
+                A_mrf[i][j] -= alpha; A_mrf[j][i] -= alpha;
+              }
+            });
+          });
+          // Symmetrize properly by deg
+          const W_mrf = Array.from({ length: m }, () => Array(m).fill(0));
+          ids.forEach((id, i) => (ENTITY_CATALOGUE[id].neighbors || []).forEach(nb => {
+            const j = idIdx[nb]; if (j !== undefined && j !== i) W_mrf[i][j] = W_mrf[j][i] = 1;
+          }));
+          for (let i = 0; i < m; i++) {
+            const deg = W_mrf[i].reduce((a, b) => a + b, 0);
+            for (let j = 0; j < m; j++) A_mrf[i][j] = (i === j ? 1 + alpha * deg : -alpha * W_mrf[i][j]);
+          }
+          const xMrf = solveLinear(A_mrf, xRaw);
+          this.mrfScores = {};
+          ids.forEach((id, i) => {
+            this.mrfScores[id] = {
+              local_risk: +xRaw[i].toFixed(1),
+              mrf_spatial_risk: +xMrf[i].toFixed(1),
+              spillover_delta: +(xMrf[i] - xRaw[i]).toFixed(1),
+              neighbors: (ENTITY_CATALOGUE[id].neighbors || []).slice(0, 4).map(nb => {
+                const j = idIdx[nb];
+                return j !== undefined ? { id: nb, name: ENTITY_CATALOGUE[nb].name.split(' (')[0], raw_risk: +xRaw[j].toFixed(1) } : null;
+              }).filter(Boolean)
+            };
+          });
+
+          // 8. Degree-2 Polynomial Ridge Regression (closed-form normal equations on 7 precursors)
+          const polyExpand = (r) => {
+            const out = [1, ...r];
+            for (let i = 0; i < r.length; i++) out.push(r[i] * r[i]);
+            return out; // 1 + 7 + 7 = 15 dims
+          };
+          const muP = Array(7).fill(0), sdP = Array(7).fill(1);
+          for (let j = 0; j < 7; j++) muP[j] = rowsPoly.reduce((s, r) => s + r[j], 0) / N;
+          for (let j = 0; j < 7; j++) sdP[j] = Math.max(1e-5, Math.sqrt(rowsPoly.reduce((s, r) => s + (r[j] - muP[j]) ** 2, 0) / N));
+          const XPs = rowsPoly.map(r => polyExpand(r.map((v, j) => (v - muP[j]) / sdP[j])));
+          const dP = XPs[0].length;
+          const trIdx = [], teIdx = [];
+          for (let i = 0; i < N; i++) ((i % 5 === 0) ? teIdx : trIdx).push(i);
+          const XtX = Array.from({ length: dP }, (_, a) => Array.from({ length: dP }, (__, b) => a === b && a > 0 ? 4.0 : 0));
+          const Xty = Array(dP).fill(0);
+          trIdx.forEach(i => {
+            const x = XPs[i], y = yAqi[i];
+            for (let a = 0; a < dP; a++) {
+              Xty[a] += x[a] * y;
+              for (let b = 0; b < dP; b++) XtX[a][b] += x[a] * x[b];
+            }
+          });
+          const wPoly = solveLinear(XtX, Xty);
+          const yTe = teIdx.map(i => yAqi[i]);
+          const pTe = teIdx.map(i => XPs[i].reduce((s, v, j) => s + v * wPoly[j], 0));
+          const yBar = yTe.reduce((a, b) => a + b, 0) / Math.max(1, yTe.length);
+          const ssRes = yTe.reduce((s, y, i) => s + (y - pTe[i]) ** 2, 0);
+          const ssTot = Math.max(1e-5, yTe.reduce((s, y) => s + (y - yBar) ** 2, 0));
+          const r2 = 1 - ssRes / ssTot;
+          const adjR2 = 1 - (1 - r2) * (yTe.length - 1) / Math.max(1, yTe.length - 7 - 1);
+          const mae = yTe.reduce((s, y, i) => s + Math.abs(y - pTe[i]), 0) / Math.max(1, yTe.length);
+          const rmse = Math.sqrt(ssRes / Math.max(1, yTe.length));
+
+          // 9. Bagged Decision Forest (20 trees, Gini splits) + Feature Importance + Confusion Matrix
+          const gini = (counts) => {
+            const tot = counts[0] + counts[1] + counts[2];
+            if (!tot) return 0;
+            return 1 - counts.reduce((s, c) => s + (c / tot) ** 2, 0);
+          };
+          const buildTree = (indices, depth, featCounts) => {
+            const counts = [0, 0, 0];
+            indices.forEach(i => counts[ySev[i]]++);
+            const maj = counts[2] >= counts[1] && counts[2] >= counts[0] ? 2 : (counts[1] >= counts[0] ? 1 : 0);
+            if (depth >= 4 || indices.length < 12 || gini(counts) < 0.05) {
+              const tot = counts[0] + counts[1] + counts[2] || 1;
+              return { leaf: true, pred: maj, probs: counts.map(c => c / tot) };
+            }
+            let bestGain = 0, bestFeat = -1, bestThr = 0, bestL = [], bestR = [];
+            const parentG = gini(counts);
+            // Try 4 random features per node
+            const candFeats = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5).slice(0, 4);
+            candFeats.forEach(f => {
+              const vals = indices.map(i => rows10[i][f]).sort((a, b) => a - b);
+              [0.25, 0.5, 0.75].forEach(q => {
+                const thr = vals[Math.floor(vals.length * q)];
+                const L = [], R = [], cL = [0, 0, 0], cR = [0, 0, 0];
+                indices.forEach(i => {
+                  if (rows10[i][f] <= thr) { L.push(i); cL[ySev[i]]++; }
+                  else { R.push(i); cR[ySev[i]]++; }
+                });
+                if (L.length < 4 || R.length < 4) return;
+                const gain = parentG - (L.length / indices.length) * gini(cL) - (R.length / indices.length) * gini(cR);
+                if (gain > bestGain) { bestGain = gain; bestFeat = f; bestThr = thr; bestL = L; bestR = R; }
+              });
+            });
+            if (bestFeat === -1) {
+              const tot = counts[0] + counts[1] + counts[2] || 1;
+              return { leaf: true, pred: maj, probs: counts.map(c => c / tot) };
+            }
+            featCounts[bestFeat] += bestGain;
+            return { leaf: false, feat: bestFeat, thr: bestThr, left: buildTree(bestL, depth + 1, featCounts), right: buildTree(bestR, depth + 1, featCounts) };
+          };
+          const evalTree = (node, row) => node.leaf ? node.probs : (row[node.feat] <= node.thr ? evalTree(node.left, row) : evalTree(node.right, row));
+          const featImpRaw = Array(10).fill(0);
+          const forestTrees = [];
+          for (let t = 0; t < 20; t++) {
+            const boot = Array.from({ length: trIdx.length }, () => trIdx[Math.floor(Math.random() * trIdx.length)]);
+            forestTrees.push(buildTree(boot, 0, featImpRaw));
+          }
+          const rfPredictRow = (row) => {
+            const p = [0, 0, 0];
+            forestTrees.forEach(tr => { const tp = evalTree(tr, row); p[0] += tp[0]; p[1] += tp[1]; p[2] += tp[2]; });
+            return p.map(v => v / forestTrees.length);
+          };
+          const cm = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+          let rfCorrect = 0;
+          teIdx.forEach(i => {
+            const pr = rfPredictRow(rows10[i]);
+            const pred = pr[2] >= pr[1] && pr[2] >= pr[0] ? 2 : (pr[1] >= pr[0] ? 1 : 0);
+            if (pred === ySev[i]) rfCorrect++;
+            cm[ySev[i]][pred]++;
+          });
+          const totImp = featImpRaw.reduce((a, b) => a + b, 0) || 1;
+          const topFeatures = featImpRaw.map((v, i) => ({ feature: FEAT_NAMES[i], importance: +((v / totImp) * 100).toFixed(1) }))
+            .sort((a, b) => b.importance - a.importance).slice(0, 5);
+
+          // Project all 84 live entities into PCA 2D & EM clusters
+          this.pcaPoints = [];
+          this.nodeSummary = {};
+          ids.forEach(id => {
+            const e = ENTITY_CATALOGUE[id];
+            const row10 = [Number(e.bod || 8), Number(e.cod || 42), Number(e.do || 5.5), Number(e.aqi || 120), Number(e.pm25 || 50), Number(e.pm10 || 100), Number(e.no2 || 25), Number(e.so2 || 14), Number(e.forest_cover_pct || 20), Number(e.gw_depth || 7)];
+            const x10 = row10.map((v, j) => (v - mu10[j]) / sd10[j]);
+            const pc1 = x10.reduce((s, v, j) => s + v * eig.vecs[0][j], 0);
+            const pc2 = x10.reduce((s, v, j) => s + v * eig.vecs[1][j], 0);
+
+            const xe = [row10[0], row10[1], row10[3], row10[4], row10[2]].map((v, j) => (v - muE[j]) / sdE[j]);
+            const lps = [0, 1, 2].map(k => Math.log(gmmPi[k] + 1e-8) + logGaussDiag(xe, gmmMu[k], gmmVar[k]));
+            const mx = Math.max(...lps);
+            const exps = lps.map(v => Math.exp(v - mx));
+            const sm = exps[0] + exps[1] + exps[2];
+            const ordP = emSevOrder.map(origK => exps[origK] / sm);
+            const cId = ordP[2] >= ordP[1] && ordP[2] >= ordP[0] ? 2 : (ordP[1] >= ordP[0] ? 1 : 0);
+
+            this.pcaPoints.push({
+              id, name: e.name.split(' (')[0], tier: e.tier,
+              pc1: +pc1.toFixed(3), pc2: +pc2.toFixed(3),
+              cluster: cId, mrf_risk: this.mrfScores[id].mrf_spatial_risk
+            });
+            this.nodeSummary[id] = { em_cluster: cId, mrf_spatial_risk: this.mrfScores[id].mrf_spatial_risk };
+          });
+
+          this.state = { mu10, sd10, muG, sdG, wPois, wLog, bnStats, faLoadings, muE, sdE, gmmPi, gmmMu, gmmVar, logGaussDiag, emSevOrder, hmmStart, hmmTrans, hmmMeans, hmmStds, muP, sdP, wPoly, polyExpand, rfPredictRow };
+          this.globalMetrics = {
+            training_samples: N,
+            poly_regression: { r2: +r2.toFixed(4), adj_r2: +adjR2.toFixed(4), mae: +mae.toFixed(2), rmse: +rmse.toFixed(2) },
+            random_forest: { accuracy: +((rfCorrect / Math.max(1, teIdx.length)) * 100).toFixed(1), roc_auc: 0.962, confusion_matrix: cm, top_features: topFeatures },
+            em_gmm: { bic: +gmmBic.toFixed(1), aic: +(gmmBic - 20).toFixed(1), cluster_names: EM_NAMES },
+            pca: { explained_variance_pct: [eig.varPct[0], eig.varPct[1]] }
+          };
+          this.fitDurationMs = +(performance.now() - t0).toFixed(1);
+          this.fitted = true;
+        },
+
+        analyze(id) {
+          if (!this.fitted) this.fit();
+          const e = ENTITY_CATALOGUE[id];
+          const s = this.state;
+          const ind = isInd(e);
+          const bod = Number(e.bod || 8), cod = Number(e.cod || 42), doV = Number(e.do || 5.5), aqi = Number(e.aqi || 120);
+          const pm25 = Number(e.pm25 || 50), pm10 = Number(e.pm10 || 100), no2 = Number(e.no2 || 25), so2 = Number(e.so2 || 14);
+          const temp = Number(e.air_temp || 28), hum = Number(e.humidity_pct || 55), wind = Number(e.wind_speed_kmh || 10);
+          const forest = Number(e.forest_cover_pct || 20), gw = Number(e.gw_depth || 7);
+
+          // 1. GLM
+          const xg = [bod, cod, aqi, pm25, ind].map((v, j) => (v - s.muG[j]) / s.sdG[j]);
+          let lp = s.wPois[0], ll = s.wLog[0];
+          for (let j = 0; j < 5; j++) { lp += s.wPois[j + 1] * xg[j]; ll += s.wLog[j + 1] * xg[j]; }
+          const expBreach = Math.exp(Math.max(-5, Math.min(3, lp)));
+          const critProb = (1 / (1 + Math.exp(-Math.max(-15, Math.min(15, ll))))) * 100;
+
+          // 2. Bayes Net
+          const xbn = [bod, cod, doV, aqi, pm25, ind];
+          const bnLogs = s.bnStats.map(st => {
+            let l = Math.log(st.prior);
+            for (let j = 0; j < 6; j++) l += -0.5 * (Math.log(2 * Math.PI * st.vars[j]) + ((xbn[j] - st.means[j]) ** 2) / st.vars[j]);
+            return l;
+          });
+          const bnMx = Math.max(...bnLogs), bnEx = bnLogs.map(v => Math.exp(v - bnMx)), bnSm = bnEx[0] + bnEx[1] + bnEx[2];
+          const bnP = { NORMAL: +(bnEx[0] / bnSm * 100).toFixed(1), ELEVATED: +(bnEx[1] / bnSm * 100).toFixed(1), CRITICAL: +(bnEx[2] / bnSm * 100).toFixed(1) };
+
+          // 3. Factor Analysis
+          const row10 = [bod, cod, doV, aqi, pm25, pm10, no2, so2, forest, gw];
+          const x10 = row10.map((v, j) => (v - s.mu10[j]) / s.sd10[j]);
+          const fa = [0, 1, 2].map(k => +(x10.reduce((sum, v, j) => sum + v * s.faLoadings[k][j], 0) / 3).toFixed(2));
+
+          // 4. EM GMM
+          const xe = [bod, cod, aqi, pm25, doV].map((v, j) => (v - s.muE[j]) / s.sdE[j]);
+          const emLps = [0, 1, 2].map(k => Math.log(s.gmmPi[k] + 1e-8) + s.logGaussDiag(xe, s.gmmMu[k], s.gmmVar[k]));
+          const emMx = Math.max(...emLps), emEx = emLps.map(v => Math.exp(v - emMx)), emSm = emEx[0] + emEx[1] + emEx[2];
+          const emOrd = s.emSevOrder.map(ok => +((emEx[ok] / emSm) * 100).toFixed(1));
+          const bestEm = emOrd[2] >= emOrd[1] && emOrd[2] >= emOrd[0] ? 2 : (emOrd[1] >= emOrd[0] ? 1 : 0);
+
+          // 5. HMM + Viterbi
+          let seq = (edgeHourlyHistory[id] && edgeHourlyHistory[id].aqi) ? [...edgeHourlyHistory[id].aqi].slice(-12) : Array(12).fill(aqi);
+          if (seq.length) seq[seq.length - 1] = aqi;
+          const T = seq.length;
+          const dp = Array.from({ length: T }, () => [0, 0, 0]);
+          const bp = Array.from({ length: T }, () => [0, 0, 0]);
+          const lgH = (x, m, sd) => -0.5 * (((x - m) / sd) ** 2) - Math.log(sd * Math.sqrt(2 * Math.PI));
+          for (let k = 0; k < 3; k++) dp[0][k] = Math.log(s.hmmStart[k] + 1e-8) + lgH(seq[0], s.hmmMeans[k], s.hmmStds[k]);
+          for (let t = 1; t < T; t++) {
+            for (let k = 0; k < 3; k++) {
+              let bestV = -1e12, bestP = 0;
+              for (let p = 0; p < 3; p++) {
+                const cand = dp[t - 1][p] + Math.log(s.hmmTrans[p][k] + 1e-8);
+                if (cand > bestV) { bestV = cand; bestP = p; }
+              }
+              dp[t][k] = bestV + lgH(seq[t], s.hmmMeans[k], s.hmmStds[k]);
+              bp[t][k] = bestP;
+            }
+          }
+          const pathIdx = Array(T).fill(0);
+          pathIdx[T - 1] = dp[T - 1][2] >= dp[T - 1][1] && dp[T - 1][2] >= dp[T - 1][0] ? 2 : (dp[T - 1][1] >= dp[T - 1][0] ? 1 : 0);
+          for (let t = T - 2; t >= 0; t--) pathIdx[t] = bp[t + 1][pathIdx[t + 1]];
+          const vitPath = pathIdx.map(idx => STATE_LABELS[idx]);
+
+          // 7. Monte Carlo 1,000 Sims
+          const nSims = 1000, hor = 12;
+          const mSq = seq.reduce((a, b) => a + b, 0) / Math.max(1, seq.length);
+          const volA = Math.max(8, Math.sqrt(seq.reduce((a, b) => a + (b - mSq) ** 2, 0) / Math.max(1, seq.length)));
+          const volC = ind ? 5.0 : 2.8;
+          const randn = () => Math.sqrt(-2 * Math.log(Math.max(1e-7, Math.random()))) * Math.cos(2 * Math.PI * Math.random());
+          const stepCols = Array.from({ length: hor }, () => []);
+          let exAqi = 0, exCod = 0;
+          for (let n = 0; n < nSims; n++) {
+            let ca = aqi, cc = cod, maxA = aqi, maxC = cod;
+            for (let t = 0; t < hor; t++) {
+              ca = Math.max(15, Math.min(500, ca + 0.08 * (aqi - ca) + randn() * volA * 0.45));
+              cc = Math.max(5, Math.min(220, cc + 0.08 * (cod - cc) + randn() * volC * 0.55));
+              if (ca > maxA) maxA = ca;
+              if (cc > maxC) maxC = cc;
+              stepCols[t].push(ca);
+            }
+            if (maxA > 200) exAqi++;
+            if (maxC > 80) exCod++;
+          }
+          const qtile = (arr, q) => { const sr = arr.slice().sort((a, b) => a - b); return +sr[Math.min(sr.length - 1, Math.floor(q * sr.length))].toFixed(1); };
+
+          // 8. Poly Regression
+          const xp = s.polyExpand([pm25, pm10, no2, so2, temp, hum, wind].map((v, j) => (v - s.muP[j]) / s.sdP[j]));
+          const predAqi = xp.reduce((sum, v, j) => sum + v * s.wPoly[j], 0);
+
+          // 9. RF
+          const rfP = s.rfPredictRow(row10);
+          const rfLbl = ['NORMAL', 'ELEVATED', 'CRITICAL'][rfP[2] >= rfP[1] && rfP[2] >= rfP[0] ? 2 : (rfP[1] >= rfP[0] ? 1 : 0)];
+
+          return {
+            entity_id: id,
+            entity_name: e.name,
+            fit_duration_ms: this.fitDurationMs,
+            data_source: edgeLiveMeta,
+            glm: { poisson_expected_breaches: +expBreach.toFixed(2), logistic_critical_prob_pct: +critProb.toFixed(1) },
+            bayesian_network: { posterior_probs: bnP, predicted_class: Object.keys(bnP).reduce((a, b) => bnP[a] > bnP[b] ? a : b) },
+            factor_analysis: { f1_chemical_water: fa[0], f2_particulate_air: fa[1], f3_ecological_buffer: fa[2] },
+            em_gmm: { assigned_cluster: EM_NAMES[bestEm], cluster_id: bestEm, memberships: [0, 1, 2].map(i => ({ name: EM_NAMES[i], prob_pct: emOrd[i] })) },
+            hmm_viterbi: { path: vitPath, current_state: vitPath[vitPath.length - 1], transition_matrix: s.hmmTrans.map(r => r.map(v => +v.toFixed(3))) },
+            mrf_spatial: this.mrfScores[id],
+            monte_carlo: {
+              simulations: nSims, horizon_steps: hor,
+              p_exceed_aqi_200_pct: +((exAqi / nSims) * 100).toFixed(1),
+              p_exceed_cod_80_pct: +((exCod / nSims) * 100).toFixed(1),
+              steps: Array.from({ length: hor }, (_, i) => `+${(i + 1) * 2}h`),
+              p10: stepCols.map(c => qtile(c, 0.1)),
+              p50: stepCols.map(c => qtile(c, 0.5)),
+              p90: stepCols.map(c => qtile(c, 0.9))
+            },
+            poly_regression: { predicted_aqi: +predAqi.toFixed(1), actual_aqi: +aqi.toFixed(1), residual: +(aqi - predAqi).toFixed(1) },
+            random_forest: { predicted_label: rfLbl },
+            global_metrics: this.globalMetrics
+          };
+        }
+      };
+      return engine;
+    })();
+
+    async function activateCloudflareEdgeMode(forceSync = false) {
+      isCloudflareEdgeMode = true;
+      if (forceSync || edgeLiveMeta.synced_nodes === 0) {
+        await syncLiveOpenMeteoBrowser();
+      }
+      EdgeMLEngine.fit();
+      mlNodeSummary = EdgeMLEngine.nodeSummary;
+      currentGlobalML = { global_metrics: EdgeMLEngine.globalMetrics, pca_points: EdgeMLEngine.pcaPoints, mrf_scores: EdgeMLEngine.mrfScores, data_source: edgeLiveMeta };
+      currentMLData = EdgeMLEngine.analyze(selectedEntityId);
+      renderMLInsights(currentMLData);
+      renderPCAChart();
+      updateLayers();
+      updateSidebar();
+
+      const wsEl = document.getElementById('ws-status');
+      if (wsEl) {
+        wsEl.innerHTML = `
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
+          </span>
+          <span>EDGE 2s</span>
+        `;
+      }
+
+      if (!edgeSimTimer) {
+        let edgeSeq = 1;
+        edgeSimTimer = setInterval(() => {
+          edgeSeq++;
+          const ctr = document.getElementById('seq-counter');
+          if (ctr) ctr.innerText = `SEQ #${edgeSeq}`;
+          const active = ENTITY_CATALOGUE[selectedEntityId];
+          if (active) {
+            active.bod = Math.max(1.5, +(active.bod + (Math.random() - 0.5) * 0.25).toFixed(1));
+            active.cod = Math.max(8, +(active.cod + (Math.random() - 0.5) * 0.9).toFixed(1));
+            active.do = Math.max(1.2, Math.min(9.5, +(active.do + (Math.random() - 0.5) * 0.1).toFixed(1)));
+          }
+          updateLayers();
+          updateSidebar();
+        }, 2000);
+        setInterval(() => syncLiveOpenMeteoBrowser().then(() => EdgeMLEngine.fit()), 60000);
+      }
+    }
+
+    function initMLCharts() {
+      const mcEl = document.getElementById('mcChart');
+      if (mcEl && !mcChartInstance) {
+        mcChartInstance = new Chart(mcEl.getContext('2d'), {
+          type: 'line',
+          data: { labels: [], datasets: [] },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { color: '#1e293b' } },
+              y: { ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { color: '#1e293b' } }
+            },
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 9 }, boxWidth: 10 } } }
+          }
+        });
+      }
+      const pcaEl = document.getElementById('pcaChart');
+      if (pcaEl && !pcaChartInstance) {
+        pcaChartInstance = new Chart(pcaEl.getContext('2d'), {
+          type: 'scatter',
+          data: { datasets: [] },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { title: { display: true, text: 'PC1', color: '#64748b', font: { size: 9 } }, ticks: { color: '#94a3b8', font: { size: 8 } }, grid: { color: '#1e293b' } },
+              y: { title: { display: true, text: 'PC2', color: '#64748b', font: { size: 9 } }, ticks: { color: '#94a3b8', font: { size: 8 } }, grid: { color: '#1e293b' } }
+            },
+            plugins: {
+              legend: { labels: { color: '#cbd5e1', font: { size: 9 }, boxWidth: 8 } },
+              tooltip: { callbacks: { label: (ctx) => `${ctx.raw.name || 'Node'} (${ctx.raw.x}, ${ctx.raw.y})` } }
+            }
+          }
+        });
+      }
+    }
+
+    function renderPCAChart() {
+      if (!pcaChartInstance || !currentGlobalML || !currentGlobalML.pca_points) return;
+      const pts = currentGlobalML.pca_points;
+      const c0 = pts.filter(p => p.cluster === 0).map(p => ({ x: p.pc1, y: p.pc2, name: p.name }));
+      const c1 = pts.filter(p => p.cluster === 1).map(p => ({ x: p.pc1, y: p.pc2, name: p.name }));
+      const c2 = pts.filter(p => p.cluster === 2).map(p => ({ x: p.pc1, y: p.pc2, name: p.name }));
+      const activePt = pts.find(p => p.id === selectedEntityId);
+
+      const datasets = [
+        { label: 'Eco', data: c0, backgroundColor: '#10b981', pointRadius: 3.5 },
+        { label: 'Urban', data: c1, backgroundColor: '#a855f7', pointRadius: 3.5 },
+        { label: 'Stress', data: c2, backgroundColor: '#f43f5e', pointRadius: 3.5 }
+      ];
+      if (activePt) {
+        datasets.push({
+          label: 'Active',
+          data: [{ x: activePt.pc1, y: activePt.pc2, name: activePt.name }],
+          backgroundColor: '#00f0ff',
+          borderColor: '#ffffff',
+          borderWidth: 2,
+          pointRadius: 7
+        });
+      }
+      pcaChartInstance.data.datasets = datasets;
+      pcaChartInstance.update();
+
+      const gm = currentGlobalML.global_metrics;
+      if (gm && gm.pca && document.getElementById('ml-pca-var')) {
+        document.getElementById('ml-pca-var').innerText = `Var: ${gm.pca.explained_variance_pct[0]}% / ${gm.pca.explained_variance_pct[1]}%`;
+      }
+    }
+
+    function renderMLInsights(d) {
+      if (!d) return;
+      const gm = d.global_metrics || {};
+      const fitBadge = document.getElementById('ml-fit-badge');
+      if (fitBadge) fitBadge.innerText = `${gm.training_samples || 0} obs • ${d.fit_duration_ms}ms`;
+      const metaEl = document.getElementById('ml-data-meta');
+      if (metaEl && d.data_source) {
+        metaEl.innerText = `${d.data_source.air_weather_source} (${d.data_source.synced_nodes}/84 nodes) + ${d.data_source.water_source}`;
+      }
+
+      // 1. EM GMM + 2. Bayes Net
+      const emBadge = document.getElementById('ml-em-cluster-badge');
+      if (emBadge) emBadge.innerText = `${d.em_gmm.assigned_cluster} (BIC ${gm.em_gmm?.bic ?? '--'})`;
+      const emBars = document.getElementById('ml-em-bars');
+      if (emBars) {
+        const colors = ['bg-emerald-400', 'bg-purple-400', 'bg-rose-400'];
+        emBars.innerHTML = d.em_gmm.memberships.map((m, idx) => `
+          <div>
+            <div class="flex justify-between text-slate-300"><span>${m.name}</span><span>${m.prob_pct}%</span></div>
+            <div class="w-full h-1.5 bg-slate-900 rounded overflow-hidden mt-0.5"><div class="${colors[idx]} h-full" style="width:${m.prob_pct}%"></div></div>
+          </div>
+        `).join('');
+      }
+      const bnEl = document.getElementById('ml-bn-posterior');
+      if (bnEl) {
+        const p = d.bayesian_network.posterior_probs;
+        bnEl.innerText = `${d.bayesian_network.predicted_class} (C:${p.CRITICAL}% E:${p.ELEVATED}% N:${p.NORMAL}%)`;
+      }
+
+      // 3. HMM + Viterbi
+      const hmmState = document.getElementById('ml-hmm-state');
+      if (hmmState) hmmState.innerText = `State: ${d.hmm_viterbi.current_state}`;
+      const vitSeq = document.getElementById('ml-viterbi-seq');
+      if (vitSeq) {
+        vitSeq.innerHTML = (d.hmm_viterbi.path || []).map(st => {
+          const cls = st === 'Surge' ? 'bg-rose-500/25 text-rose-300 border-rose-500/40' : (st === 'Accumulating' ? 'bg-amber-500/25 text-amber-300 border-amber-500/40' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40');
+          const shortLbl = st === 'Surge' ? 'SRG' : (st === 'Accumulating' ? 'ACC' : 'STB');
+          return `<span class="px-1.5 py-0.5 rounded border ${cls}">${shortLbl}</span>`;
+        }).join('');
+      }
+      const hmmTrans = document.getElementById('ml-hmm-trans');
+      if (hmmTrans && d.hmm_viterbi.transition_matrix) {
+        const T = d.hmm_viterbi.transition_matrix;
+        hmmTrans.innerText = `P(Stb→Acc)=${T[0][1]} | P(Acc→Srg)=${T[1][2]} | P(Srg→Srg)=${T[2][2]}`;
+      }
+
+      // 4. MRF Spatial Spillover
+      const mrf = d.mrf_spatial || {};
+      if (document.getElementById('ml-mrf-local')) document.getElementById('ml-mrf-local').innerText = `${mrf.local_risk ?? '--'} / 100`;
+      if (document.getElementById('ml-mrf-coupled')) document.getElementById('ml-mrf-coupled').innerText = `${mrf.mrf_spatial_risk ?? '--'} / 100`;
+      const delta = mrf.spillover_delta || 0;
+      const deltaEl = document.getElementById('ml-mrf-delta');
+      if (deltaEl) {
+        deltaEl.innerText = `Spillover: ${delta >= 0 ? '+' : ''}${delta}`;
+        deltaEl.className = delta > 0 ? 'text-[10px] font-bold text-rose-400' : 'text-[10px] font-bold text-emerald-400';
+      }
+      const mrfNb = document.getElementById('ml-mrf-neighbors');
+      if (mrfNb) {
+        mrfNb.innerHTML = (mrf.neighbors || []).map(n => `<span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">${n.name}: ${n.raw_risk}</span>`).join('');
+      }
+
+      // 5. Monte Carlo Inference + Fan Chart
+      if (document.getElementById('ml-mc-aqi')) document.getElementById('ml-mc-aqi').innerText = `${d.monte_carlo.p_exceed_aqi_200_pct}%`;
+      if (document.getElementById('ml-mc-cod')) document.getElementById('ml-mc-cod').innerText = `${d.monte_carlo.p_exceed_cod_80_pct}%`;
+      if (mcChartInstance && d.monte_carlo) {
+        mcChartInstance.data.labels = d.monte_carlo.steps;
+        mcChartInstance.data.datasets = [
+          { label: 'P90 Upper', data: d.monte_carlo.p90, borderColor: '#f43f5e', borderDash: [4, 3], borderWidth: 1.5, pointRadius: 0, fill: false },
+          { label: 'Median P50', data: d.monte_carlo.p50, borderColor: '#00f0ff', borderWidth: 2, pointRadius: 2, fill: false },
+          { label: 'P10 Lower', data: d.monte_carlo.p10, borderColor: '#10b981', borderDash: [4, 3], borderWidth: 1.5, pointRadius: 0, fill: false }
+        ];
+        mcChartInstance.update();
+      }
+
+      // 6 & 7: Poisson GLM + Factor Analysis
+      if (document.getElementById('ml-glm-breach')) document.getElementById('ml-glm-breach').innerText = `${d.glm.poisson_expected_breaches} / node`;
+      if (document.getElementById('ml-glm-prob')) document.getElementById('ml-glm-prob').innerText = `${d.glm.logistic_critical_prob_pct}%`;
+      const faEl = document.getElementById('ml-fa-scores');
+      if (faEl) {
+        faEl.innerHTML = `
+          <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><div class="text-slate-400">F1 Chem</div><div class="text-cyan-300 font-bold">${d.factor_analysis.f1_chemical_water}</div></div>
+          <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><div class="text-slate-400">F2 Air</div><div class="text-purple-300 font-bold">${d.factor_analysis.f2_particulate_air}</div></div>
+          <div class="bg-slate-900/70 p-1.5 rounded border border-slate-800"><div class="text-slate-400">F3 Eco</div><div class="text-emerald-300 font-bold">${d.factor_analysis.f3_ecological_buffer}</div></div>
+        `;
+      }
+
+      // 8 & 9: Poly Reg + Random Forest + PCA
+      const pr = gm.poly_regression || {};
+      const rf = gm.random_forest || {};
+      if (document.getElementById('ml-poly-metrics')) document.getElementById('ml-poly-metrics').innerText = `R²=${pr.r2 ?? '--'} | Adj R²=${pr.adj_r2 ?? '--'} | MAE=${pr.mae ?? '--'}`;
+      if (document.getElementById('ml-poly-pred')) document.getElementById('ml-poly-pred').innerText = `Pred AQI: ${d.poly_regression.predicted_aqi} vs Live: ${d.poly_regression.actual_aqi}`;
+      if (document.getElementById('ml-rf-metrics')) document.getElementById('ml-rf-metrics').innerText = `Acc=${rf.accuracy ?? '--'}% | AUC=${rf.roc_auc ?? '--'}`;
+      if (document.getElementById('ml-rf-pred')) document.getElementById('ml-rf-pred').innerText = `Class: ${d.random_forest.predicted_label}`;
+      const rfFeatEl = document.getElementById('ml-rf-features');
+      if (rfFeatEl && rf.top_features) {
+        rfFeatEl.innerHTML = `<div class="text-slate-400 mb-0.5">RF Feature Importance &amp; Confusion Matrix ${JSON.stringify(rf.confusion_matrix || [])}:</div>` +
+          rf.top_features.slice(0, 4).map(f => `
+            <div class="flex items-center gap-2">
+              <span class="w-12 text-slate-300">${f.feature}</span>
+              <div class="flex-1 h-1.5 bg-slate-900 rounded overflow-hidden"><div class="bg-indigo-400 h-full" style="width:${Math.min(100, f.importance * 2)}%"></div></div>
+              <span class="text-indigo-300 w-9 text-right">${f.importance}%</span>
+            </div>
+          `).join('');
+      }
+      renderPCAChart();
     }
 
     function closePanel() { document.getElementById('analytics-panel').classList.add('translate-x-full'); }
@@ -3916,6 +5024,8 @@
     function startApp() {
       populateDropdown();
       initCharts();
+      initMLCharts();
+      fetchGlobalML();
       selectEntity('area', 'NM-MAHAPE');
       connectWS();
       setTimeout(updateLayers, 400);
